@@ -146,6 +146,11 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     public CommentDto addComment(Long itemId, Long userId, CommentCreateDto commentCreateDto) {
+        User author = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ItemNotFoundException("Вещь с id " + itemId + " не найдена"));
+
         if (commentCreateDto.getText() == null || commentCreateDto.getText().isBlank()) {
             throw new ValidationException("Текст комментария не может быть пустым");
         }
@@ -155,11 +160,6 @@ public class ItemServiceImpl implements ItemService {
         if (!hasBooked) {
             throw new ValidationException("Отзыв можно оставить только после завершённой аренды");
         }
-
-        User author = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
-        Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new ItemNotFoundException("Вещь с id " + itemId + " не найдена"));
 
         Comment comment = new Comment(commentCreateDto.getText(), item, author, LocalDateTime.now());
         Comment savedComment = commentRepository.save(comment);

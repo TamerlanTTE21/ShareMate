@@ -30,6 +30,10 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public BookingDto addBooking(BookingCreateDto bookingCreateDto, Long userId) {
+        User booker = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
+        Item item = itemRepository.findById(bookingCreateDto.getItemId())
+                .orElseThrow(() -> new ItemNotFoundException("Вещь с id " + bookingCreateDto.getItemId() + " не найдена"));
 
         if (bookingCreateDto.getStart() == null || bookingCreateDto.getEnd() == null) {
             throw new ValidationException("Даты начала и окончания обязательны");
@@ -37,11 +41,6 @@ public class BookingServiceImpl implements BookingService {
         if (bookingCreateDto.getEnd().isBefore(bookingCreateDto.getStart())) {
             throw new ValidationException("Дата окончания не может быть раньше даты начала");
         }
-
-        User booker = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
-        Item item = itemRepository.findById(bookingCreateDto.getItemId())
-                .orElseThrow(() -> new ItemNotFoundException("Вещь с id " + bookingCreateDto.getItemId() + " не найдена"));
 
         if (!item.getAvailable()) {
             throw new ValidationException("Вещь недоступна для бронирования");
