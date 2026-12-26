@@ -1,6 +1,8 @@
 package com.sharemate.item;
 
 import com.sharemate.exception.ItemNotFoundException;
+import com.sharemate.exception.NotOwnerException;
+import com.sharemate.exception.ValidationException;
 import com.sharemate.util.Headers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +49,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
         mockMvc.perform(get("/items/3").header(Headers.HEADER_ID, 1L))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getAllItems_whenParamsGiven_returnsList() throws Exception {
+        ItemDetailsDto item = new ItemDetailsDto(3L, "Дрель", "Мощная дрель", true, null, null, List.of());
+        when(itemService.getAllItemsByOwner(1L, 0, 10)).thenReturn(List.of(item));
+
+        mockMvc.perform(get("/items")
+                        .header(Headers.HEADER_ID, 1L)
+                        .param("from", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(3))
+                .andExpect(jsonPath("$[0].name").value("Дрель"));
+    }
+
+    @Test
+    void getAllItems_whenParamsMissing_usesDefaults() throws Exception {
+        when(itemService.getAllItemsByOwner(1L, 0, 10)).thenReturn(List.of());
+
+        mockMvc.perform(get("/items").header(Headers.HEADER_ID, 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(itemService).getAllItemsByOwner(1L, 0, 10);
     }
 
     @Test
@@ -113,5 +141,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.text").value("Отличная дрель"));
+    }
+
+    @Test
+    void updateItem_whenNotOwner_returnsForbidden() throws Exception {
+        ItemDto updateDto = new ItemDto(null, "Дрель новая", null, null, null);
+        when(itemService.updateItem(eq(3L), any(), eq(1L)))
+                .thenThrow(new NotOwnerException("Вы не владелец вещи"));
+
+        mockMvc.perform(patch("/items/3")
+                        .header(Headers.HEADER_ID, 1L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateDto)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Вы не владелец вещи"));
+    }
+
+    @Test
+    void addItem_whenInvalid_returnsBadRequest() throws Exception {
+        ItemDto createDto = new ItemDto(null, "", "Мощная дрель", true, null);
+        when(itemService.addItem(any(), eq(1L)))
+                .thenThrow(new ValidationException("Название не может быть пустым"));
+
+        mockMvc.perform(post("/items")
+                        .header(Headers.HEADER_ID, 1L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createDto)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Название не может быть пустым"));
     }
 }

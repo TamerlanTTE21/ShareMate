@@ -88,31 +88,30 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
-    public List<BookingDto> getUserBookings(Long userId, BookingState state, int  from, int size) {
+    public List<BookingDto> getUserBookings(Long userId, BookingState state, int from, int size) {
         userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
         Pageable pageable = Pagination.of(from, size);
         LocalDateTime now = LocalDateTime.now();
-        List<Booking> bookings;
-        switch (state) {
-            case ALL -> bookings = bookingRepository.findByBooker_IdOrderByStartDesc(userId, pageable);
-            case PAST -> bookings = bookingRepository.findByBooker_IdAndEndIsBeforeOrderByStartDesc(userId, now, pageable);
-            case FUTURE -> bookings = bookingRepository.findByBooker_IdAndStartIsAfterOrderByStartDesc(userId, now, pageable);
+
+        List<Booking> bookings = switch (state) {
+            case ALL -> bookingRepository.findByBooker_IdOrderByStartDesc(userId, pageable);
+            case PAST -> bookingRepository.findByBooker_IdAndEndIsBeforeOrderByStartDesc(userId, now, pageable);
+            case FUTURE -> bookingRepository.findByBooker_IdAndStartIsAfterOrderByStartDesc(userId, now, pageable);
             case CURRENT ->
-                    bookings = bookingRepository.findByBooker_IdAndStartIsBeforeAndEndIsAfterOrderByStartDesc(userId, now, now, pageable);
+                    bookingRepository.findByBooker_IdAndStartIsBeforeAndEndIsAfterOrderByStartDesc(userId, now, now, pageable);
             case WAITING ->
-                    bookings = bookingRepository.findByBooker_IdAndStatusOrderByStartDesc(userId, BookingStatus.WAITING, pageable);
+                    bookingRepository.findByBooker_IdAndStatusOrderByStartDesc(userId, BookingStatus.WAITING, pageable);
             case REJECTED ->
-                    bookings = bookingRepository.findByBooker_IdAndStatusOrderByStartDesc(userId, BookingStatus.REJECTED, pageable);
-            default -> throw new ValidationException("Неизвестный state");
-        }
+                    bookingRepository.findByBooker_IdAndStatusOrderByStartDesc(userId, BookingStatus.REJECTED, pageable);
+        };
+
         List<BookingDto> results = new ArrayList<>();
         for (Booking booking : bookings) {
             results.add(bookingMapper.convertToDto(booking));
         }
         return results;
     }
-
 
     @Override
     public List<BookingDto> getOwnerBookings(Long userId, BookingState state, int from, int size) {
@@ -120,21 +119,24 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new UserNotFoundException("Пользователь с id " + userId + " не найден"));
         Pageable pageable = Pagination.of(from, size);
         LocalDateTime now = LocalDateTime.now();
-        List<Booking> bookings;
-        switch (state) {
-            case ALL -> bookings = bookingRepository.findByItem_Owner_IdOrderByStartDesc(userId, pageable);
-            case PAST -> bookings =  bookingRepository.findByItem_Owner_IdAndEndIsBeforeOrderByStartDesc(userId, now, pageable);
-            case FUTURE -> bookings =  bookingRepository.findByItem_Owner_IdAndStartIsAfterOrderByStartDesc(userId, now, pageable);
-            case CURRENT -> bookings =  bookingRepository.findByItem_Owner_IdAndStartIsBeforeAndEndIsAfterOrderByStartDesc(userId, now, now, pageable);
-            case WAITING -> bookings =  bookingRepository.findByItem_Owner_IdAndStatusOrderByStartDesc(userId, BookingStatus.WAITING, pageable);
-            case REJECTED -> bookings = bookingRepository.findByItem_Owner_IdAndStatusOrderByStartDesc(userId, BookingStatus.REJECTED, pageable);
-            default -> throw new ValidationException("Неизвестный state");
-        }
+
+        List<Booking> bookings = switch (state) {
+            case ALL -> bookingRepository.findByItem_Owner_IdOrderByStartDesc(userId, pageable);
+            case PAST -> bookingRepository.findByItem_Owner_IdAndEndIsBeforeOrderByStartDesc(userId, now, pageable);
+            case FUTURE -> bookingRepository.findByItem_Owner_IdAndStartIsAfterOrderByStartDesc(userId, now, pageable);
+            case CURRENT ->
+                    bookingRepository.findByItem_Owner_IdAndStartIsBeforeAndEndIsAfterOrderByStartDesc(userId, now, now, pageable);
+            case WAITING ->
+                    bookingRepository.findByItem_Owner_IdAndStatusOrderByStartDesc(userId, BookingStatus.WAITING, pageable);
+            case REJECTED ->
+                    bookingRepository.findByItem_Owner_IdAndStatusOrderByStartDesc(userId, BookingStatus.REJECTED, pageable);
+
+        };
+
         List<BookingDto> results = new ArrayList<>();
         for (Booking booking : bookings) {
             results.add(bookingMapper.convertToDto(booking));
         }
         return results;
     }
-
 }

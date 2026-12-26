@@ -1,5 +1,6 @@
 package com.sharemate.booking;
 
+import com.sharemate.exception.BookingNotFoundException;
 import com.sharemate.util.Headers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +31,7 @@ public class BookingControllerTest {
 
     @Test
     void getBooking_whenBookingExists_returnsOk() throws Exception {
-        BookingDto dto = new  BookingDto();
+        BookingDto dto = new BookingDto();
         dto.setId(5L);
         dto.setStatus(BookingStatus.WAITING);
         when(bookingService.getBooking(5L, 1L)).thenReturn(dto);
@@ -93,5 +94,42 @@ public class BookingControllerTest {
                 .andExpect(jsonPath("$[0].id").value(5));
     }
 
+    @Test
+    void getBooking_whenBookingNotFound_returnsNotFound() throws Exception {
+        when(bookingService.getBooking(5L, 1L))
+                .thenThrow(new BookingNotFoundException("Бронирование не найдено"));
 
+        mockMvc.perform(get("/bookings/5").header(Headers.HEADER_ID, 1L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Бронирование не найдено"));
+    }
+
+    @Test
+    void getOwnerBookings_whenParamsGiven_returnsList() throws Exception {
+        BookingDto dto = new BookingDto();
+        dto.setId(5L);
+        dto.setStatus(BookingStatus.WAITING);
+        when(bookingService.getOwnerBookings(1L, BookingState.WAITING, 0, 10)).thenReturn(List.of(dto));
+
+        mockMvc.perform(get("/bookings/owner")
+                        .header(Headers.HEADER_ID, 1L)
+                        .param("state", "WAITING")
+                        .param("from", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(5))
+                .andExpect(jsonPath("$[0].status").value("WAITING"));
+    }
+
+    @Test
+    void getOwnerBookings_whenParamsMissing_usesDefaults() throws Exception {
+        when(bookingService.getOwnerBookings(1L, BookingState.ALL, 0, 10)).thenReturn(List.of());
+
+        mockMvc.perform(get("/bookings/owner").header(Headers.HEADER_ID, 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(bookingService).getOwnerBookings(1L, BookingState.ALL, 0, 10);
+    }
 }

@@ -44,6 +44,24 @@ public class ItemServiceImplTest {
     }
 
     @Test
+    void addItem_whenNameIsNull_throwsValidationException() {
+        ItemDto dto = new ItemDto(null, null, "Мощная дрель", true, null);
+
+        assertThrows(ValidationException.class, () -> service.addItem(dto, 1L));
+
+        verify(itemRepository, never()).save(any());
+    }
+
+    @Test
+    void addItem_whenDescriptionIsNull_throwsValidationException() {
+        ItemDto dto = new ItemDto(null, "Дрель", null, true, null);
+
+        assertThrows(ValidationException.class, () -> service.addItem(dto, 1L));
+
+        verify(itemRepository, never()).save(any());
+    }
+
+    @Test
     void addItem_whenNameIsBlank_throwsValidationException() {
         ItemDto dto = new ItemDto(null, "", "Ударная", true, null);
 
@@ -141,6 +159,21 @@ public class ItemServiceImplTest {
     }
 
     @Test
+    void updateItem_whenOnlyDescriptionAndAvailableGiven_updatesOnlyThem() {
+        User owner = new User("Owner", "owner@mail.com");
+        owner.setId(1L);
+        Item item = new Item("Дрель", "Старое описание", true, owner, null);
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+        when(itemRepository.save(item)).thenReturn(item);
+
+        service.updateItem(3L, new ItemDto(null, null, "Новое описание", false, null), 1L);
+
+        assertEquals("Дрель", item.getName());
+        assertEquals("Новое описание", item.getDescription());
+        assertFalse(item.getAvailable());
+    }
+
+    @Test
     void getItem_whenItemNotFound_throwsException() {
         when(itemRepository.findById(10L)).thenReturn(Optional.empty());
 
@@ -178,6 +211,84 @@ public class ItemServiceImplTest {
 
         assertEquals(lastStart, result.getLastBooking());
         assertNull(result.getNextBooking());
+    }
+
+    @Test
+    void getItem_whenOwnerAndBookingsAndCommentsExist_returnsDatesAndComments() {
+        User owner = new User("Owner", "owner@mail.com");
+        owner.setId(1L);
+        User booker = new User("Booker", "booker@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        LocalDateTime now = LocalDateTime.now();
+        Booking last = new Booking(item, booker, now.minusDays(3), now.minusDays(2), BookingStatus.APPROVED);
+        Booking next = new Booking(item, booker, now.plusDays(2), now.plusDays(3), BookingStatus.APPROVED);
+        Comment comment = new Comment("Отличная дрель", item, booker, now);
+
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+        when(bookingRepository.findFirstByItem_IdAndStartIsBeforeAndStatusOrderByStartDesc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(last);
+        when(bookingRepository.findFirstByItem_IdAndStartIsAfterAndStatusOrderByStartAsc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(next);
+        when(commentRepository.findByItem_Id(3L)).thenReturn(List.of(comment));
+
+        ItemDetailsDto result = service.getItem(3L, 1L);
+
+        assertEquals(last.getStart(), result.getLastBooking());
+        assertEquals(next.getStart(), result.getNextBooking());
+        assertEquals(1, result.getComments().size());
+    }
+
+    @Test
+    void getItem_whenOnlyLastBookingExists_returnsLastDateAndNullNext() {
+        User owner = new User("Owner", "owner@mail.com");
+        owner.setId(1L);
+        User booker = new User("Booker", "booker@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        LocalDateTime now = LocalDateTime.now();
+        Booking last = new Booking(item, booker, now.minusDays(3), now.minusDays(2), BookingStatus.APPROVED);
+
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+        when(bookingRepository.findFirstByItem_IdAndStartIsBeforeAndStatusOrderByStartDesc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(last);
+
+        ItemDetailsDto result = service.getItem(3L, 1L);
+
+        assertEquals(last.getStart(), result.getLastBooking());
+        assertNull(result.getNextBooking());
+    }
+
+    @Test
+    void getItem_whenOnlyNextBookingExists_returnsNextDateAndNullLast() {
+        User owner = new User("Owner", "owner@mail.com");
+        owner.setId(1L);
+        User booker = new User("Booker", "booker@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        LocalDateTime now = LocalDateTime.now();
+        Booking next = new Booking(item, booker, now.plusDays(2), now.plusDays(3), BookingStatus.APPROVED);
+
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+        when(bookingRepository.findFirstByItem_IdAndStartIsAfterAndStatusOrderByStartAsc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(next);
+
+        ItemDetailsDto result = service.getItem(3L, 1L);
+
+        assertNull(result.getLastBooking());
+        assertEquals(next.getStart(), result.getNextBooking());
+    }
+
+    @Test
+    void addComment_whenTextIsNull_throwsValidationException() {
+        User author = new User("Anna", "anna@mail.com");
+        User owner = new User("Owner", "owner@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(author));
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+        CommentCreateDto dto = new CommentCreateDto();
+        dto.setText(null);
+
+        assertThrows(ValidationException.class, () -> service.addComment(3L, 1L, dto));
+
+        verify(commentRepository, never()).save(any());
     }
 
     @Test
@@ -299,6 +410,46 @@ public class ItemServiceImplTest {
     }
 
     @Test
+    void getAllItemsByOwner_whenItemHasBookings_returnsBookingDates() {
+        User owner = new User("Owner", "owner@mail.com");
+        owner.setId(1L);
+        User booker = new User("Booker", "booker@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        item.setId(3L);
+        LocalDateTime now = LocalDateTime.now();
+        Booking last = new Booking(item, booker, now.minusDays(3), now.minusDays(2), BookingStatus.APPROVED);
+        Booking next = new Booking(item, booker, now.plusDays(2), now.plusDays(3), BookingStatus.APPROVED);
+
+        when(itemRepository.findByOwner_IdOrderByIdAsc(eq(1L), any(Pageable.class))).thenReturn(List.of(item));
+        when(bookingRepository.findFirstByItem_IdAndStartIsBeforeAndStatusOrderByStartDesc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(last);
+        when(bookingRepository.findFirstByItem_IdAndStartIsAfterAndStatusOrderByStartAsc(
+                eq(3L), any(LocalDateTime.class), eq(BookingStatus.APPROVED))).thenReturn(next);
+
+        List<ItemDetailsDto> result = service.getAllItemsByOwner(1L, 0, 10);
+
+        assertEquals(1, result.size());
+        assertEquals(last.getStart(), result.get(0).getLastBooking());
+        assertEquals(next.getStart(), result.get(0).getNextBooking());
+    }
+
+    @Test
+    void searchItems_whenTextIsNull_returnsEmptyList() {
+        List<ItemDto> result = service.searchItems(null, 0, 10);
+
+        assertTrue(result.isEmpty());
+        verify(itemRepository, never()).search(any(), any());
+    }
+
+    @Test
+    void searchItems_whenTextIsBlank_returnsEmptyList() {
+        List<ItemDto> result = service.searchItems("   ", 0, 10);
+
+        assertTrue(result.isEmpty());
+        verify(itemRepository, never()).search(any(), any());
+    }
+
+    @Test
     void searchItems_whenTextIsBlank_returnsEmptyListWithoutQuery() {
         List<ItemDto> result = service.searchItems("  ", 0, 10);
 
@@ -307,7 +458,7 @@ public class ItemServiceImplTest {
     }
 
     @Test
-    void searchItems_whenItemsFound_returnsDtos() {
+    void searchItems_whenItemsFound_returnsDto() {
         User owner = new User(1L, "John", "john@example.com");
         Item item = new Item("Дрель", "Ударная", true, owner, null);
         item.setId(10L);

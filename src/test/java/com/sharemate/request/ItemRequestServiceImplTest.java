@@ -52,6 +52,18 @@ public class ItemRequestServiceImplTest {
     }
 
     @Test
+    void addRequest_whenDescriptionIsNull_throwsValidationException() {
+        User user = new User("Anna", "anna@mail.com");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        ItemRequestCreateDto dto = new ItemRequestCreateDto();
+        dto.setDescription(null);
+
+        assertThrows(ValidationException.class, () -> service.addRequest(1L, dto));
+
+        verify(itemRequestRepository, never()).save(any());
+    }
+
+    @Test
     void addRequest_whenDescriptionIsBlank_throwsValidationException() {
         User user = new User("John", "john@example.com");
 

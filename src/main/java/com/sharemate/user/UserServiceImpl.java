@@ -22,7 +22,7 @@ public class UserServiceImpl implements UserService {
     public UserDto addUser(UserDto userDto) {
 
         if (userDto.getName() == null || userDto.getName().isBlank()) {
-            throw new ValidationException("Имя не может быть пустым");
+            throw new ValidationException("Имя не может быть пустой");
         }
         if (userDto.getEmail() == null) {
             throw new ValidationException("Почта не может быть пустой");
@@ -44,7 +44,7 @@ public class UserServiceImpl implements UserService {
 
         if (userDto.getName() != null) {
             if (userDto.getName().isBlank()) {
-                throw new ValidationException("Имя не может быть пустым");
+                throw new ValidationException("Имя не может быть пустой");
             }
             user.setName(userDto.getName());
         }
@@ -86,7 +86,7 @@ public class UserServiceImpl implements UserService {
 
     private void validateEmail(String email) {
         if (email.isBlank()) {
-            throw new ValidationException("Почта не может быть пустым");
+            throw new ValidationException("Почта не может быть пустой");
         }
         if (!email.contains("@")) {
             throw new ValidationException("Некорректный формат email");

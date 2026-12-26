@@ -151,6 +151,42 @@ public class BookingServiceImplTest {
     }
 
     @Test
+    void addBooking_whenStartIsNull_throwsValidationException() {
+        User booker = new User("Booker", "booker@mail.com");
+        User owner = new User("Owner", "owner@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(booker));
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(3L);
+        dto.setStart(null);
+        dto.setEnd(LocalDateTime.now().plusDays(2));
+
+        assertThrows(ValidationException.class, () -> service.addBooking(dto, 1L));
+
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void addBooking_whenEndIsNull_throwsValidationException() {
+        User booker = new User("Booker", "booker@mail.com");
+        User owner = new User("Owner", "owner@mail.com");
+        Item item = new Item("Дрель", "Мощная дрель", true, owner, null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(booker));
+        when(itemRepository.findById(3L)).thenReturn(Optional.of(item));
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(3L);
+        dto.setStart(LocalDateTime.now().plusDays(1));
+        dto.setEnd(null);
+
+        assertThrows(ValidationException.class, () -> service.addBooking(dto, 1L));
+
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
     void approveBooking_whenApprovedIsNull_throwsValidationException() {
         assertThrows(ValidationException.class, () -> service.approveBooking(5L, 2L, null));
 
